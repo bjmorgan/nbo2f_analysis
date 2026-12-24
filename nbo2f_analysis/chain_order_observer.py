@@ -37,7 +37,7 @@ ALLOWED_OPS: frozenset[str] = frozenset({
     "chirality", "circ_coherence",
 })
 
-# Order parameters that require the (expensive) per-orbit similarity loop.
+# Order parameters that require the similarity to every orbit reference.
 _SIMILARITY_OPS: frozenset[str] = frozenset({
     "chi_11", "closest_chi", "closest_sim",
 })
@@ -81,10 +81,13 @@ class OrbitReference:
     ``improper`` holds the enantiomer images (related by an
     orientation-reversing operation). Naming the two fields keeps the
     chirality-defining distinction from riding on tuple position.
+
+    Each field is a boolean array of shape ``(n_images, 3, N, N, N)``,
+    where ``N`` is the sub-cell size and True marks an F site.
     """
 
-    proper: tuple[np.ndarray, ...]
-    improper: tuple[np.ndarray, ...]
+    proper: np.ndarray
+    improper: np.ndarray
 
 
 # Per-orbit reference store: orbit label ("00".."11") -> its images.
@@ -134,6 +137,13 @@ def _apply_spacegroup_op(
     return result
 
 
+def _stack_images(images: list[np.ndarray]) -> np.ndarray:
+    """Stack occupation images into one read-only boolean array."""
+    stacked = np.array(images, dtype=bool)
+    stacked.flags.writeable = False
+    return stacked
+
+
 def _generate_orbit_references(n_sc_orbit: int = 3) -> OrbitRefs:
     """Pre-compute symmetry-distinct sub-cell images for all 12 chiral orbits.
 
@@ -148,11 +158,9 @@ def _generate_orbit_references(n_sc_orbit: int = 3) -> OrbitRefs:
             3 (period-3 ordering).
 
     Returns:
-        Dict mapping orbit label (``"00"``..``"11"``) to
-        ``(proper, improper)`` tuples of
-        ``(3, n_sc_orbit, n_sc_orbit, n_sc_orbit)`` occupation arrays.
-        Proper images preserve handedness; improper images are the
-        enantiomer.
+        Dict mapping orbit label (``"00"``..``"11"``) to its
+        :class:`OrbitReference`. Proper images preserve handedness;
+        improper images are the enantiomer.
     """
     rots: list[tuple[tuple[int, ...], tuple[int, int, int], int]] = []
     for perm in permutations((0, 1, 2)):
@@ -197,7 +205,10 @@ def _generate_orbit_references(n_sc_orbit: int = 3) -> OrbitRefs:
                         elif det == -1 and key not in seen_i:
                             seen_i.add(key)
                             improper.append(img)
-        result[f"{index:02d}"] = OrbitReference(tuple(proper), tuple(improper))
+        result[f"{index:02d}"] = OrbitReference(
+            proper=_stack_images(proper),
+            improper=_stack_images(improper),
+        )
     return result
 
 
@@ -305,14 +316,17 @@ class ChainOrderObserver(BaseObserver):
         self,
         counts1: np.ndarray,
         counts0: np.ndarray,
-        refs: tuple[np.ndarray, ...],
+        refs: np.ndarray,
     ) -> float:
-        best = 0
-        for ref in refs:
-            sim = int(np.where(ref, counts1, counts0).sum())
-            if sim > best:
-                best = sim
-        return best / self._n_anion
+        """Highest fraction of anion sites matched by any image in ``refs``.
+
+        An image matches ``counts1`` sites at each of its F positions and
+        ``counts0`` at each of its O positions. That sum is the total of
+        ``counts0`` plus ``counts1 - counts0`` over the F positions.
+        """
+        gain = (counts1 - counts0).ravel()
+        n_matched = counts0.sum() + refs.reshape(len(refs), -1) @ gain
+        return int(n_matched.max()) / self._n_anion
 
     def get_observable(self, structure: Atoms) -> dict[str, float]:
         """Evaluate the requested order parameters on ``structure``."""
