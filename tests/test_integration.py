@@ -1,11 +1,22 @@
 """End-to-end REWL driver smoke test on a tiny N=3 system."""
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 import pytest
+from mchammer_pt import read_hdf5
 
 from nbo2f_analysis.ce_tools import build_tiled_groundstate_atoms
+
+
+FAST_CALCULATOR = "mchammer_pt.fast_calculator.FastClusterExpansionCalculator"
+
+
+def _saved_calculator(checkpoint: Path) -> object:
+    """Name of the calculator class that wrote a checkpoint."""
+    _, _, meta = read_hdf5(str(checkpoint))
+    return meta["calculator_cls_fqn"]
 
 
 def _tiny_yaml(tmp_path: Path, e_gs: float) -> Path:
@@ -81,15 +92,19 @@ def test_run_then_resume_then_postprocess(tmp_path, monkeypatch):
         "rewl_diagnostics.png",
     ]:
         assert (tmp_path / fname).is_file(), f"missing artefact: {fname}"
+    assert _saved_calculator(tmp_path / "rewl_state.h5") == FAST_CALCULATOR
 
     # --- resume with extra cycles ---
     rc = main(["resume", str(yaml_path), "--extra-cycles", "3"])
     assert rc == 0
+    assert _saved_calculator(tmp_path / "rewl_state.h5") == FAST_CALCULATOR
 
     # --- postprocess ---
     # Remove the figure so we can confirm postprocess rebuilds it.
     (tmp_path / "rewl_diagnostics.png").unlink()
-    rc = main(["postprocess", str(yaml_path)])
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message=".*calculator_cls")
+        rc = main(["postprocess", str(yaml_path)])
     assert rc == 0
     assert (tmp_path / "rewl_diagnostics.png").is_file()
 
@@ -191,7 +206,7 @@ def test_measure_end_to_end(tmp_path, monkeypatch):
     # --- DOS run, then frozen-g measurement ---
     assert main(["run", str(yaml_path)]) == 0
     assert main(["measure", str(yaml_path)]) == 0
-    assert (tmp_path / "rewl_measure.h5").is_file()
+    assert _saved_calculator(tmp_path / "rewl_measure.h5") == FAST_CALCULATOR
 
     # --- manual canonical reduction via the mchammer-pt console scripts ---
     assert subprocess.run(

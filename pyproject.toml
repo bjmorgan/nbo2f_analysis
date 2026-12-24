@@ -16,9 +16,9 @@ dependencies = [
     "pyyaml",
     "ase",
     "bsym",
-    "icet>=3.2",
-    "mchammer-pt>=0.27.0",
-    "mchammer-moves>=0.6.0",
+    "icet>=4.0",
+    "mchammer-pt>=0.29.0",
+    "mchammer-moves>=0.7.0",
     "chainorder>=0.2.0",
 ]
 
@@ -43,7 +43,7 @@ check_untyped_defs = true
 
 # These packages ship no type information.
 [[tool.mypy.overrides]]
-module = ["icet.*", "mchammer.*", "mchammer_pt.*"]
+module = ["icet.*", "mchammer.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

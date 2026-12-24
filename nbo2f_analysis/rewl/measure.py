@@ -22,7 +22,11 @@ import numpy as np
 os.environ.setdefault("PYMBAR_DISABLE_JAX", "1")
 
 from icet import ClusterExpansion
-from mchammer_pt import WangLandauProgressPrinter, completed_cycles
+from mchammer_pt import (
+    FastClusterExpansionCalculator,
+    WangLandauProgressPrinter,
+    completed_cycles,
+)
 from mchammer_pt.contrib import CoordinatedCustomWangLandauEnsemble
 from mchammer_pt.history import read_hdf5
 from mchammer_pt.wl import WangLandauParallelTempering
@@ -166,6 +170,7 @@ def measure(
         str(source),
         cluster_expansion=ce,
         ensemble_cls=CoordinatedCustomWangLandauEnsemble,
+        calculator_cls=FastClusterExpansionCalculator,
         ensemble_kwargs=ensemble_kwargs,
         allow_kwargs_mismatch=allow_kwargs_mismatch,
     )
