@@ -5,6 +5,7 @@ structure generators for the ReO3-type NbO2F anion sublattice.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +46,7 @@ def index_to_anion(n_sc: int, idx: int) -> tuple[int, int, int, int]:
     return s, i, j, k
 
 
+@lru_cache(maxsize=None)
 def nb_anion_neighbours(n_sc: int) -> np.ndarray:
     """Return a (n_sc**3, 6) array giving the 6 anion neighbours of each Nb.
 
@@ -57,6 +59,9 @@ def nb_anion_neighbours(n_sc: int) -> np.ndarray:
         -z: (s=2, i, j, (k-1) % n_sc)
 
     Neighbour column order: [+x, -x, +y, -y, +z, -z].
+
+    The table is built once per ``n_sc`` and shared between callers, so the
+    returned array is read-only.
     """
     result = np.empty((n_sc**3, 6), dtype=int)
     for i in range(n_sc):
@@ -69,6 +74,7 @@ def nb_anion_neighbours(n_sc: int) -> np.ndarray:
                 result[nb, 3] = anion_index(n_sc, 1, i, (j - 1) % n_sc, k)
                 result[nb, 4] = anion_index(n_sc, 2, i, j, k)
                 result[nb, 5] = anion_index(n_sc, 2, i, j, (k - 1) % n_sc)
+    result.flags.writeable = False
     return result
 
 
@@ -407,16 +413,11 @@ def occupations_to_f_mask(occupations: np.ndarray, n_sc: int) -> np.ndarray:
 
 def cis_fraction(f_mask: np.ndarray, n_sc: int) -> float:
     """Fraction of Nb cations with 2 F on non-opposite vertices (cis)."""
-    neighbours = nb_anion_neighbours(n_sc)
-    f_per_nb = f_mask[neighbours].sum(axis=1)
-    n_cis = 0
-    for b in range(n_sc**3):
-        if f_per_nb[b] != 2:
-            continue
-        positions = np.where(f_mask[neighbours[b]])[0]
-        pair = frozenset({int(positions[0]), int(positions[1])})
-        if pair not in _TRANS_PAIRS:
-            n_cis += 1
+    is_f = f_mask[nb_anion_neighbours(n_sc)]
+    has_two_f = is_f.sum(axis=1) == 2
+    # Columns pair up as opposite vertices: (+x, -x), (+y, -y), (+z, -z).
+    has_trans_pair = (is_f[:, 0::2] & is_f[:, 1::2]).any(axis=1)
+    n_cis = np.count_nonzero(has_two_f & ~has_trans_pair)
     return n_cis / n_sc**3
 
 

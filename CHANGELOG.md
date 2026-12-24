@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `ChainOrderObserver.get_observable` is several times faster, with the
+  returned values unchanged. The anion-neighbour table is built once per
+  cell size, the cis fraction is evaluated with array operations, and the
+  orbit similarities come from one matrix product per set of images.
+- `nb_anion_neighbours` returns a read-only array shared between callers.
+- `OrbitReference.proper` and `OrbitReference.improper` are boolean arrays
+  with the images stacked along the first axis, in place of tuples of
+  integer arrays. This makes the observer, and each walker's copy of it,
+  about eight times smaller.
+
 ## [0.12.0] - 2026-06-23
 
 ### Added

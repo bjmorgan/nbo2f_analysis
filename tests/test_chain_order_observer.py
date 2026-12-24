@@ -1,6 +1,8 @@
 """Tests for the lifted NbO2F chain-ordering observer."""
 from __future__ import annotations
 
+import pickle
+
 import numpy as np
 import pytest
 from chainorder import SublatticeOccupation, order_params
@@ -15,6 +17,7 @@ from nbo2f_analysis.ce_tools import (
 from nbo2f_analysis.chain_order_observer import (
     ALLOWED_OPS,
     ChainOrderObserver,
+    OrbitReference,
     _apply_spacegroup_op,
     _generate_orbit_references,
     build_chain_order_observer,
@@ -50,6 +53,15 @@ _GOLDEN_RANDOM_N3 = {
     "cis_frac": 0.18518518518518517,
     "nbo4f2_frac": 0.25925925925925924,
 }
+# Golden similarity and coordination values for the N=6 tiled ground state
+# with 40 F/O pairs exchanged at random.
+_GOLDEN_PARTLY_ORDERED_N6 = {
+    "chi_11": 0.29320987654320985,
+    "closest_chi": 0.29320987654320985,
+    "closest_sim": 0.8765432098765432,
+    "cis_frac": 0.47685185185185186,
+    "nbo4f2_frac": 0.5,
+}
 
 
 @pytest.fixture(scope="module")
@@ -81,6 +93,40 @@ def test_reproduces_golden_on_random_config(observer):
     out = observer.get_observable(_random_stable_atoms_n3())
     for k, v in _GOLDEN_RANDOM_N3.items():
         assert out[k] == pytest.approx(v, abs=1e-9), k
+
+
+def test_reproduces_golden_on_partly_ordered_config(refs):
+    atoms = build_tiled_groundstate_atoms(n_sc=6)
+    anions = atoms.numbers[6**3:]
+    rng = np.random.default_rng(7)
+    f_sites = rng.choice(np.flatnonzero(anions == 9), 40, replace=False)
+    o_sites = rng.choice(np.flatnonzero(anions == 8), 40, replace=False)
+    anions[f_sites] = 8
+    anions[o_sites] = 9
+    obs = ChainOrderObserver(6, 1, refs, ops=tuple(_GOLDEN_PARTLY_ORDERED_N6))
+    assert obs.get_observable(atoms) == pytest.approx(
+        _GOLDEN_PARTLY_ORDERED_N6, abs=1e-12)
+
+
+def test_similarity_tie_goes_to_lowest_labelled_orbit(refs):
+    # Two orbits that are enantiomers of each other tie in similarity with
+    # opposite handedness, so the sign of closest_chi shows which one won.
+    right = refs["11"]
+    left = OrbitReference(proper=right.improper, improper=right.proper)
+    gs = build_tiled_groundstate_atoms(n_sc=3)
+
+    def closest_chi(orbit_refs):
+        obs = ChainOrderObserver(3, 1, orbit_refs, ops=("closest_chi",))
+        return obs.get_observable(gs)["closest_chi"]
+
+    assert closest_chi({"00": right, "01": left}) > 0
+    assert closest_chi({"00": left, "01": right}) < 0
+
+
+def test_observer_survives_pickling(observer):
+    atoms = _random_stable_atoms_n3()
+    copy = pickle.loads(pickle.dumps(observer))
+    assert copy.get_observable(atoms) == observer.get_observable(atoms)
 
 
 def test_tiled_gs_invariants(observer):
@@ -195,8 +241,8 @@ def test_n_sc_must_be_multiple_of_orbit():
 def test_generate_orbit_references_from_package_data(refs):
     assert set(refs) == {f"{i:02d}" for i in range(12)}
     for label, ref in refs.items():
-        assert ref.proper, label
-        assert ref.improper, label
+        assert len(ref.proper) > 0, label
+        assert len(ref.improper) > 0, label
 
 
 def test_apply_spacegroup_op_identity():
