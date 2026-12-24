@@ -272,6 +272,7 @@ def resume(cfg: RewlConfig, *, extra_cycles: int | None = None) -> None:
         dt = time.perf_counter() - t0
         _status(f"REWL complete in {dt:.0f} s")
         pt.save_checkpoint(str(checkpoint_path))
+        assert pt.history is not None  # set by pt.run
         history = ExchangeHistory.concatenate(prior_history, pt.history)
     else:
         _status("Already at or beyond target; no additional cycles run.")

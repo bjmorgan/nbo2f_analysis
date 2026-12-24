@@ -24,6 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest"]
+typecheck = ["mypy", "pandas-stubs", "types-PyYAML"]
 
 [project.scripts]
 rewl = "nbo2f_analysis.rewl.cli:main"
@@ -35,6 +36,15 @@ include = ["nbo2f_analysis*"]
 [tool.setuptools.package-data]
 "nbo2f_analysis.data" = ["ces/*.ce", "orbit_representatives/*.vasp", "orbit_representatives/MANIFEST.txt"]
 "nbo2f_analysis.rewl" = ["configs/*.yaml"]
+
+[tool.mypy]
+packages = ["nbo2f_analysis"]
+check_untyped_defs = true
+
+# These packages ship no type information.
+[[tool.mypy.overrides]]
+module = ["icet.*", "mchammer.*", "mchammer_pt.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
