@@ -1,18 +1,36 @@
 """Configuration dataclasses and YAML loader for the REWL driver."""
 from __future__ import annotations
 
+import builtins
 import math
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TypeVar, get_args
 
 import yaml
 
-ALLOWED_SCHEDULES = {"1_over_t"}
-ALLOWED_FLATNESS_MODES = {"pooled", "per_walker"}
-ALLOWED_MERGE_CADENCES = {"at_halve", "never"}
-ALLOWED_ONE_OVER_T_GATES = {"visit_once", "flatness"}
-ALLOWED_ONE_OVER_T_ENTRIES = {"window_clock", "f_continuous"}
+Schedule = Literal["1_over_t"]
+FlatnessMode = Literal["pooled", "per_walker"]
+MergeCadence = Literal["at_halve", "never"]
+OneOverTGate = Literal["visit_once", "flatness"]
+OneOverTEntry = Literal["window_clock", "f_continuous"]
+
+ALLOWED_SCHEDULES: frozenset[Schedule] = frozenset(get_args(Schedule))
+ALLOWED_FLATNESS_MODES: frozenset[FlatnessMode] = frozenset(
+    get_args(FlatnessMode)
+)
+ALLOWED_MERGE_CADENCES: frozenset[MergeCadence] = frozenset(
+    get_args(MergeCadence)
+)
+ALLOWED_ONE_OVER_T_GATES: frozenset[OneOverTGate] = frozenset(
+    get_args(OneOverTGate)
+)
+ALLOWED_ONE_OVER_T_ENTRIES: frozenset[OneOverTEntry] = frozenset(
+    get_args(OneOverTEntry)
+)
+
+_Option = TypeVar("_Option", bound=str)
 
 
 @dataclass(frozen=True)
@@ -35,11 +53,11 @@ class WindowsCfg:
     list: tuple[Window, ...]
 
     @property
-    def bounds(self) -> list[tuple[float, float]]:
+    def bounds(self) -> builtins.list[tuple[float, float]]:
         return [(w.lo, w.hi) for w in self.list]
 
     @property
-    def walkers_per_window(self) -> list[int]:
+    def walkers_per_window(self) -> builtins.list[int]:
         return [w.walkers for w in self.list]
 
 
@@ -47,15 +65,15 @@ class WindowsCfg:
 class WlCfg:
     flatness_limit: float
     fill_factor_limit: float
-    schedule: str
-    flatness_mode: str
-    merge_cadence: str
+    schedule: Schedule
+    flatness_mode: FlatnessMode
+    merge_cadence: MergeCadence
     n_trials_per_walker: int
     block_size_sweeps: int
     trajectory_write_interval_sweeps: int
-    one_over_t_gate: str = "visit_once"
+    one_over_t_gate: OneOverTGate = "visit_once"
     bp_stall_multiple: float = 4.0
-    one_over_t_entry: str = "window_clock"
+    one_over_t_entry: OneOverTEntry = "window_clock"
 
 
 @dataclass(frozen=True)
@@ -103,6 +121,30 @@ class RewlConfig:
     checkpoint: CheckpointCfg
     measurement: MeasurementCfg | None = None
     source_path: Path = field(default=Path("."))
+
+
+def _wl_option(
+    wl_raw: Mapping[str, Any], key: str, allowed: Collection[_Option]
+) -> _Option:
+    """Return the ``wl`` setting ``key``, checked against its allowed values.
+
+    Args:
+        wl_raw: The ``wl`` section of the config.
+        key: Name of the setting.
+        allowed: The values the setting may take.
+
+    Returns:
+        The member of ``allowed`` equal to the setting.
+
+    Raises:
+        KeyError: if ``key`` is absent from ``wl_raw``.
+        ValueError: if the setting is not in ``allowed``.
+    """
+    value = str(wl_raw[key])
+    for option in allowed:
+        if option == value:
+            return option
+    raise ValueError(f"wl.{key}={value!r} not in {sorted(allowed)}")
 
 
 def load_yaml(path: str | Path) -> RewlConfig:
@@ -168,21 +210,33 @@ def load_yaml(path: str | Path) -> RewlConfig:
         list=tuple(window_entries),
     )
 
-    wl_raw = raw["wl"]
+    wl_raw = {
+        "one_over_t_gate": "visit_once",
+        "one_over_t_entry": "window_clock",
+        **raw["wl"],
+    }
     wl = WlCfg(
         flatness_limit=float(wl_raw["flatness_limit"]),
         fill_factor_limit=float(wl_raw["fill_factor_limit"]),
-        schedule=str(wl_raw["schedule"]),
-        flatness_mode=str(wl_raw["flatness_mode"]),
-        merge_cadence=str(wl_raw["merge_cadence"]),
+        schedule=_wl_option(wl_raw, "schedule", ALLOWED_SCHEDULES),
+        flatness_mode=_wl_option(
+            wl_raw, "flatness_mode", ALLOWED_FLATNESS_MODES
+        ),
+        merge_cadence=_wl_option(
+            wl_raw, "merge_cadence", ALLOWED_MERGE_CADENCES
+        ),
         n_trials_per_walker=int(wl_raw["n_trials_per_walker"]),
         block_size_sweeps=int(wl_raw["block_size_sweeps"]),
         trajectory_write_interval_sweeps=int(
             wl_raw["trajectory_write_interval_sweeps"]
         ),
-        one_over_t_gate=str(wl_raw.get("one_over_t_gate", "visit_once")),
+        one_over_t_gate=_wl_option(
+            wl_raw, "one_over_t_gate", ALLOWED_ONE_OVER_T_GATES
+        ),
         bp_stall_multiple=float(wl_raw.get("bp_stall_multiple", 4.0)),
-        one_over_t_entry=str(wl_raw.get("one_over_t_entry", "window_clock")),
+        one_over_t_entry=_wl_option(
+            wl_raw, "one_over_t_entry", ALLOWED_ONE_OVER_T_ENTRIES
+        ),
     )
     if not (0.0 < wl.flatness_limit < 1.0):
         raise ValueError(
@@ -192,34 +246,10 @@ def load_yaml(path: str | Path) -> RewlConfig:
         raise ValueError(
             f"wl.fill_factor_limit must be > 0, got {wl.fill_factor_limit}"
         )
-    if wl.schedule not in ALLOWED_SCHEDULES:
-        raise ValueError(
-            f"wl.schedule={wl.schedule!r} not in {sorted(ALLOWED_SCHEDULES)}"
-        )
-    if wl.flatness_mode not in ALLOWED_FLATNESS_MODES:
-        raise ValueError(
-            f"wl.flatness_mode={wl.flatness_mode!r} not in "
-            f"{sorted(ALLOWED_FLATNESS_MODES)}"
-        )
-    if wl.merge_cadence not in ALLOWED_MERGE_CADENCES:
-        raise ValueError(
-            f"wl.merge_cadence={wl.merge_cadence!r} not in "
-            f"{sorted(ALLOWED_MERGE_CADENCES)}"
-        )
-    if wl.one_over_t_gate not in ALLOWED_ONE_OVER_T_GATES:
-        raise ValueError(
-            f"wl.one_over_t_gate={wl.one_over_t_gate!r} not in "
-            f"{sorted(ALLOWED_ONE_OVER_T_GATES)}"
-        )
     if not math.isfinite(wl.bp_stall_multiple) or wl.bp_stall_multiple <= 0:
         raise ValueError(
             f"wl.bp_stall_multiple must be a finite positive number, "
             f"got {wl.bp_stall_multiple}"
-        )
-    if wl.one_over_t_entry not in ALLOWED_ONE_OVER_T_ENTRIES:
-        raise ValueError(
-            f"wl.one_over_t_entry={wl.one_over_t_entry!r} not in "
-            f"{sorted(ALLOWED_ONE_OVER_T_ENTRIES)}"
         )
     if wl.n_trials_per_walker <= 0:
         raise ValueError(
