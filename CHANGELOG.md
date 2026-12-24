@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ChainOrderObserver` can record `chirality`, the signed <111> circulation
+  pseudoscalar, and `circ_coherence`, its companion ordering strength.
+  Requires `chainorder>=0.2.0`.
+
 ### Changed
 
 - `ChainOrderObserver.get_observable` is several times faster, with the
