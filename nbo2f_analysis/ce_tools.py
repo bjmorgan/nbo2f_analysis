@@ -306,6 +306,7 @@ def load_orbit_rep(index: int) -> Atoms:
 
     filename = _ORBIT_FILENAMES[index]
     atoms = read(_ORBIT_DIR / filename, format="vasp")
+    assert isinstance(atoms, Atoms)
     assert len(atoms) == 108, (
         f"orbit {index}: expected 108 atoms (27 Nb + 54 O + 27 F), got {len(atoms)}"
     )
