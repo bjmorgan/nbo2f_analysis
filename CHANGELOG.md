@@ -17,10 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `rewl` commands use `mchammer_pt.FastClusterExpansionCalculator`, for
   the walkers and for the starting-configuration search. Steps are several
-  times faster and results for a given seed are unchanged. Each process uses
-  about 60 to 70 MB more memory. Existing checkpoints can be resumed and
-  measured.
+  times faster and give the same energies, apart from rounding. Each process
+  uses about 60 to 70 MB more memory.
 - Requires `icet>=4.0`, `mchammer-pt>=0.29.0` and `mchammer-moves>=0.7.0`.
+  Runs with the same seed give different results from earlier versions, for
+  the two reasons under Fixed.
 - `rewl resume` counts the cycle in which the last walkers converged as
   completed, following `mchammer_pt.completed_cycles`.
 - `ChainOrderObserver.get_observable` is several times faster, with the
@@ -32,6 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the images stacked along the first axis, in place of tuples of
   integer arrays. This makes the observer, and each walker's copy of it,
   about eight times smaller.
+
+### Fixed
+
+- A move that proposes nothing counts as a visit to the current energy bin
+  (mchammer-moves 0.7.0). Such steps used to be left out, which shifted
+  ln g(E) by ln(1 - r(E)), where r(E) is the fraction of steps at that energy
+  whose move proposed nothing. A run resumed from an earlier checkpoint keeps
+  the ln g it had built up, so its result combines updates made with and
+  without the shift.
+- `rewl resume` and `rewl measure` continue the alternation between even and
+  odd exchange pairs from the checkpoint (mchammer-pt 0.29.0). They used to
+  start again with the even pairs, which made a difference when the
+  checkpoint held an odd number of cycles.
 
 ## [0.12.0] - 2026-06-23
 
