@@ -194,12 +194,13 @@ def test_resume_tolerates_off_block_walker_step(
     tmp_path, monkeypatch, write_min_cfg
 ):
     # A walker that converged mid-block freezes off a block boundary; resume
-    # must not abort. With last_step=55 and block_size=10, floor division
-    # gives 5 completed cycles, so it runs the remaining 95 of the 100 target.
+    # must not abort. With last_step=55 and block_size=10, the walker stopped
+    # during the sixth cycle, which counts as completed, so it runs the
+    # remaining 94 of the 100 target.
     cfg = load_yaml(write_min_cfg(""))
     spy = _install_resume_stubs(monkeypatch, tmp_path, last_step=55)
     run_mod.resume(cfg)
-    assert spy.run_calls == [95]
+    assert spy.run_calls == [94]
 
 
 def test_resume_count_tracks_cumulative_walker_step(

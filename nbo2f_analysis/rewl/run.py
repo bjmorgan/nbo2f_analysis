@@ -15,7 +15,12 @@ os.environ.setdefault("PYMBAR_DISABLE_JAX", "1")
 
 from icet import ClusterExpansion
 from mchammer.calculators import ClusterExpansionCalculator
-from mchammer_pt import SeedSearchParams, WangLandauProgressPrinter, completed_cycles
+from mchammer_pt import (
+    FastClusterExpansionCalculator,
+    SeedSearchParams,
+    WangLandauProgressPrinter,
+    completed_cycles,
+)
 from mchammer_pt.contrib import CoordinatedCustomWangLandauEnsemble
 from mchammer_pt.wl import WangLandauParallelTempering
 
@@ -179,6 +184,7 @@ def run(cfg: RewlConfig, *, force: bool = False) -> None:
         random_seed=cfg.random_seed,
         data_container_file=None,
         ensemble_cls=CoordinatedCustomWangLandauEnsemble,
+        calculator_cls=FastClusterExpansionCalculator,
         ensemble_kwargs=ensemble_kwargs,
         n_walkers_per_window=cfg.windows.walkers_per_window,
         flatness_mode=cfg.wl.flatness_mode,
@@ -232,6 +238,7 @@ def resume(cfg: RewlConfig, *, extra_cycles: int | None = None) -> None:
         str(checkpoint_path),
         cluster_expansion=ce,
         ensemble_cls=CoordinatedCustomWangLandauEnsemble,
+        calculator_cls=FastClusterExpansionCalculator,
         ensemble_kwargs=ensemble_kwargs,
     )
 
@@ -243,9 +250,8 @@ def resume(cfg: RewlConfig, *, extra_cycles: int | None = None) -> None:
     # Count completed cycles from the restored walker step, which is
     # cumulative across resumes and correct for legacy padded
     # checkpoints. meta["block_size"] is the block size the walkers
-    # actually advanced with; completed_cycles floor-divides the maximum
-    # walker step by it, so a walker that converged mid-block (and froze
-    # off a block boundary) still counts correctly.
+    # actually advanced with. A walker that converges mid-block freezes
+    # off a block boundary; completed_cycles counts the cycle it stopped in.
     block_size = int(meta["block_size"])
     n_done = completed_cycles(containers, block_size)
     target_total_cycles = cfg.wl.n_trials_per_walker // block_size

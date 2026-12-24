@@ -21,7 +21,7 @@ def _ce_path() -> str:
 
 def test_find_all_window_configs_forwards_contracts(monkeypatch):
     from icet import ClusterExpansion
-    from mchammer_pt import SeedSearchParams
+    from mchammer_pt import FastClusterExpansionCalculator, SeedSearchParams
 
     n_sc = 3
     ce = ClusterExpansion.read(_ce_path())
@@ -49,7 +49,7 @@ def test_find_all_window_configs_forwards_contracts(monkeypatch):
         *,
         random_seed,
         params,
-        anchors=None,
+        calculator_cls,
     ):
         captured.update(
             cluster_expansion=cluster_expansion,
@@ -61,7 +61,7 @@ def test_find_all_window_configs_forwards_contracts(monkeypatch):
             random_fill=random_fill,
             random_seed=random_seed,
             params=params,
-            anchors=anchors,
+            calculator_cls=calculator_cls,
         )
         return sentinel
 
@@ -85,6 +85,7 @@ def test_find_all_window_configs_forwards_contracts(monkeypatch):
     assert captured["energy_spacing"] == 0.5
     assert captured["random_seed"] == 99
     assert captured["params"] is params
+    assert captured["calculator_cls"] is FastClusterExpansionCalculator
     # Moves are forwarded as (move, weight) pairs with the configured weight.
     assert len(captured["moves"]) == 1
     _move, weight = captured["moves"][0]

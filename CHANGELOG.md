@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The `rewl` commands use `mchammer_pt.FastClusterExpansionCalculator`, for
+  the walkers and for the starting-configuration search. Steps are several
+  times faster and results for a given seed are unchanged. Each process uses
+  about 60 to 70 MB more memory. Existing checkpoints can be resumed and
+  measured.
+- Requires `icet>=4.0`, `mchammer-pt>=0.29.0` and `mchammer-moves>=0.7.0`.
+- `rewl resume` counts the cycle in which the last walkers converged as
+  completed, following `mchammer_pt.completed_cycles`.
 - `ChainOrderObserver.get_observable` is several times faster, with the
   returned values unchanged. The anion-neighbour table is built once per
   cell size, the cis fraction is evaluated with array operations, and the

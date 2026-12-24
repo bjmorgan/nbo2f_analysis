@@ -12,7 +12,11 @@ import numpy as np
 from ase import Atoms
 from icet import ClusterExpansion
 from mchammer.calculators import ClusterExpansionCalculator
-from mchammer_pt import SeedSearchParams, seed_window_configs
+from mchammer_pt import (
+    FastClusterExpansionCalculator,
+    SeedSearchParams,
+    seed_window_configs,
+)
 
 from nbo2f_analysis.ce_tools import (
     atoms_from_f_mask_stable,
@@ -93,4 +97,5 @@ def find_all_window_configs(
         random_fill,
         random_seed=seed,
         params=params,
+        calculator_cls=FastClusterExpansionCalculator,
     )

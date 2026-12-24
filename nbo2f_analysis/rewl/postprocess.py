@@ -135,6 +135,7 @@ def write_all(pt: Any, cfg: Any, *, history: Any | None = None) -> None:
 def postprocess(cfg) -> None:
     """Re-derive CSVs and the figure from the checkpoint, no WL run."""
     from icet import ClusterExpansion
+    from mchammer_pt import FastClusterExpansionCalculator
     from mchammer_pt.contrib import CoordinatedCustomWangLandauEnsemble
     from mchammer_pt.history import read_hdf5
     from mchammer_pt.wl import WangLandauParallelTempering
@@ -155,6 +156,7 @@ def postprocess(cfg) -> None:
         str(checkpoint_path),
         cluster_expansion=ce,
         ensemble_cls=CoordinatedCustomWangLandauEnsemble,
+        calculator_cls=FastClusterExpansionCalculator,
         ensemble_kwargs=ensemble_kwargs,
     )
     # `resume_process_pool` does not repopulate `pt._history` from the
